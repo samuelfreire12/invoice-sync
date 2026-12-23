@@ -1,3 +1,7 @@
 # Copy this file to terraform.tfvars (it is not committed) and fill it in.
 aws_account_id = "123456789012"
 alert_email    = "you@example.com"
+
+# Accounts created with the new AWS sign-up can only use their assigned Region.
+# It is in the address of the console: https://...us-east-2.console.aws.amazon.com
+region = "us-east-2"

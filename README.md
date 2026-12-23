@@ -2,6 +2,8 @@
 
 A webhook integration that receives invoices, checks them and saves them in HubSpot, **without losing or duplicating any**. It runs on AWS Lambda, SQS and DynamoDB, and Terraform creates everything.
 
+**[Live demo](https://ildtcazvoblxiadt33gamehte40huxgl.lambda-url.us-east-2.on.aws/)**: send an invoice, repeat it, break it or take the CRM down, and watch what happens.
+
 ```mermaid
 flowchart LR
     B[Billing system] -- signed webhook --> A[Lambda: receive]
@@ -56,6 +58,7 @@ python -m scripts.run_local          # open http://127.0.0.1:8000
 You need Terraform 1.9 or later, a personal AWS account and an AWS CLI profile named `invoice-sync`. Terraform and the scripts stop if the credentials belong to any other account.
 
 ```bash
+aws login --profile invoice-sync                             # needs AWS CLI 2.32 or later
 cp infra/terraform.tfvars.example infra/terraform.tfvars     # then fill it in
 terraform -chdir=infra init
 terraform -chdir=infra apply
@@ -64,7 +67,7 @@ python -m scripts.set_secret webhook
 python -m scripts.send_webhook evt-1001
 ```
 
-Until a HubSpot key is set, invoices go to a simulated CRM. To connect HubSpot, create a service key with permission to read and write contacts and deals and to write deal properties, then run:
+Until a HubSpot key is set, invoices go to a simulated CRM. To connect HubSpot, create a service key with these scopes: `crm.objects.contacts.read`, `crm.objects.contacts.write`, `crm.objects.deals.read`, `crm.objects.deals.write` and `crm.schemas.deals.write`. Then run:
 
 ```bash
 python -m scripts.set_secret hubspot
@@ -76,7 +79,7 @@ python -m scripts.hubspot_setup
 Fix the cause first. Then send them back to the main queue:
 
 ```bash
-aws sqs start-message-move-task --profile invoice-sync --region us-east-1 \
+aws sqs start-message-move-task --profile invoice-sync --region "$(terraform -chdir=infra output -raw region)" \
   --source-arn "$(terraform -chdir=infra output -raw error_queue_arn)" \
   --destination-arn "$(terraform -chdir=infra output -raw queue_arn)"
 ```
@@ -84,7 +87,7 @@ aws sqs start-message-move-task --profile invoice-sync --region us-east-1 \
 ### Remove everything
 
 ```bash
-terraform -chdir=infra destroy
-aws ssm delete-parameters --profile invoice-sync --region us-east-1 \
+aws ssm delete-parameters --profile invoice-sync --region "$(terraform -chdir=infra output -raw region)" \
   --names /invoice-sync/webhook-secret /invoice-sync/hubspot-token
+terraform -chdir=infra destroy
 ```

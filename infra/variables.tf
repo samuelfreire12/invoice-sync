@@ -25,8 +25,8 @@ variable "aws_profile" {
 }
 
 variable "region" {
-  type    = string
-  default = "us-east-1"
+  description = "New AWS accounts can only use the Region that AWS assigned to them."
+  type        = string
 }
 
 variable "monthly_budget_usd" {
