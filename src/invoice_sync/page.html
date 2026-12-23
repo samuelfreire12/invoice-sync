@@ -51,7 +51,7 @@ h2 { font-size: 1.375rem; line-height: 1.25; margin: 0 0 12px; }
 .steps li:not(:last-child)::after { content: ""; position: absolute; left: 6px; top: 24px; bottom: -2px; width: 2px; background: var(--line); }
 .steps b { color: var(--tone, var(--ink)); }
 .steps time { color: var(--muted); font-size: .9375rem; margin-left: 8px; font-variant-numeric: tabular-nums; }
-.steps p { margin: 2px 0 0; }
+.steps p { margin: 2px 0 0; overflow-wrap: anywhere; }
 .synced { --tone: var(--good); } .retrying, .repeated { --tone: var(--wait); } .rejected, .failed { --tone: var(--bad); }
 .note { color: var(--muted); }
 

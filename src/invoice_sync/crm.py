@@ -6,12 +6,14 @@ number, so sending the same invoice again updates it instead of creating a copy.
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 
 TIMEOUT_SECONDS = 10
 VERSION = "2026-09"
 DEAL_KEY = "invoice_number"  # custom deal property with unique values (scripts/hubspot_setup.py)
+_won_stages: dict[tuple[str, str], tuple[str, str]] = {}
 
 
 class CrmUnavailable(Exception):
@@ -43,6 +45,7 @@ class HubSpot:
         self.base_url = os.environ.get("HUBSPOT_URL", "https://api.hubapi.com")
 
     def sync(self, invoice: dict) -> str:
+        pipeline, stage = self.won_stage()
         contact_id = self._upsert("0-1", "email", invoice["email"], {
             "email": invoice["email"],
             "company": invoice["customer"],
@@ -52,12 +55,26 @@ class HubSpot:
             "dealname": f"{invoice['invoice_number']} {invoice['customer']}",
             "amount": str(invoice["total"]),
             "closedate": f"{invoice['issue_date']}T00:00:00Z",
-            "pipeline": "default",
-            "dealstage": "closedwon",
+            "pipeline": pipeline,
+            "dealstage": stage,
             "description": f"Total {invoice['total']} {invoice['currency']}, due {invoice['due_date']}.",
         })
         self.request("PUT", f"/crm/objects/{VERSION}/deal/{deal_id}/associations/default/contact/{contact_id}")
         return deal_id
+
+    def won_stage(self) -> tuple[str, str]:
+        """Return the pipeline and stage for a sale that was won. The IDs differ in each account."""
+        account = (self.base_url, self.token)
+        if account not in _won_stages:
+            pipelines = self.request("GET", f"/crm/pipelines/{VERSION}/0-3").get("results", [])
+            # The default pipeline goes first, if the account has one.
+            for pipeline in sorted(pipelines, key=lambda p: p["id"] != "default"):
+                for stage in pipeline["stages"]:
+                    if float(stage.get("metadata", {}).get("probability") or 0) == 1:
+                        _won_stages.setdefault(account, (pipeline["id"], stage["id"]))
+            if account not in _won_stages:
+                raise CrmRejected("HubSpot has no deal stage with a 100% probability.")
+        return _won_stages[account]
 
     def _upsert(self, object_type: str, key: str, value: str, properties: dict) -> str:
         answer = self.request("POST", f"/crm/objects/{VERSION}/{object_type}/batch/upsert", {
@@ -93,6 +110,9 @@ class HubSpot:
     @staticmethod
     def _message(error: urllib.error.HTTPError) -> str:
         try:
-            return json.loads(error.read()).get("message", "no details")[:300]
+            message = json.loads(error.read()).get("message", "no details")
+            # HubSpot sometimes puts the useful sentence inside another JSON text.
+            inner = re.search(r'"message":"([^"]+)"', message)
+            return (inner.group(1) if inner else message)[:300]
         except (ValueError, AttributeError):
             return "no details"

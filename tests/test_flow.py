@@ -66,6 +66,8 @@ def test_invoice_reaches_hubspot(hubspot):
     contact, deal, link = hubspot["calls"]
     assert contact[1].endswith("/0-1/batch/upsert") and contact[3] == "Bearer key-123"
     assert deal[2]["inputs"][0]["idProperty"] == "invoice_number"
+    properties = deal[2]["inputs"][0]["properties"]
+    assert (properties["pipeline"], properties["dealstage"]) == ("default", "1521939809")
     assert link[0] == "PUT" and "/deal/101/associations/default/contact/100" in link[1]
     assert waiting("QUEUE_URL") == waiting("DEAD_LETTER_URL") == 0
 
@@ -148,6 +150,24 @@ def test_permanent_rejection_goes_straight_to_the_error_queue(hubspot):
     assert statuses() == ["received", "failed"]
     assert "Property does not exist" in store.get("webhook#evt-1")["history"][-1]["message"]
     assert len(hubspot["calls"]) == 1 and waiting("DEAD_LETTER_URL") == 1
+
+
+def test_account_without_a_won_stage(hubspot):
+    use_hubspot()
+    hubspot["pipelines"] = [{"id": "default", "stages": [{"id": "1", "metadata": {"probability": "0.5"}}]}]
+    webhook()
+    drain()
+    assert statuses() == ["received", "failed"] and hubspot["calls"] == []
+
+
+def test_long_hubspot_errors_are_shortened(hubspot):
+    use_hubspot()
+    nested = 'Property values were not valid: [{"isValid":false,"message":"x is not a valid stage","error":"INVALID"}]'
+    hubspot["answers"] = [(400, {}, {"message": nested})]
+    webhook()
+    drain()
+    message = store.get("webhook#evt-1")["history"][-1]["message"]
+    assert message == "HubSpot answered 400: x is not a valid stage. Moved to the error queue."
 
 
 def test_errors_inside_a_successful_answer(hubspot):

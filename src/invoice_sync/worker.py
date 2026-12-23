@@ -70,7 +70,7 @@ def process(event_id: str, delivery: int) -> None:
     except CrmUnavailable as problem:
         retry_or_give_up(event, delivery, str(problem), problem.retry_after)
     except CrmRejected as problem:
-        store.record(event_id, "failed", f"{problem} Moved to the error queue.")
+        store.record(event_id, "failed", f"{str(problem).rstrip('.')}. Moved to the error queue.")
         client("sqs").send_message(QueueUrl=setting("DEAD_LETTER_URL"), MessageBody=json.dumps({"event_id": event_id}))
     except Exception:
         log.exception("Unexpected error in event %s", event_id)

@@ -24,7 +24,15 @@ def cloud(monkeypatch):
 @pytest.fixture
 def hubspot(monkeypatch):
     """A small HTTP server that behaves like HubSpot's upsert and association endpoints."""
-    state = {"calls": [], "records": {}, "answers": []}
+    stages = [
+        {"id": "1521939804", "metadata": {"isClosed": "false", "probability": "0.2"}},
+        {"id": "1521939809", "metadata": {"isClosed": "true", "probability": "1.0"}},
+        {"id": "1521939810", "metadata": {"isClosed": "true", "probability": "0.0"}},
+    ]
+    state = {"calls": [], "records": {}, "answers": [], "pipelines": [
+        {"id": "777", "stages": [{"id": "other", "metadata": {"probability": "1.0"}}]},
+        {"id": "default", "stages": stages},
+    ]}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self):
@@ -45,6 +53,12 @@ def hubspot(monkeypatch):
                 self.send_header(name, value)
             self.end_headers()
             self.wfile.write(json.dumps(answer).encode())
+
+        def do_GET(self):
+            assert self.path == "/crm/pipelines/2026-09/0-3"
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps({"results": state["pipelines"]}).encode())
 
         do_POST = do_PUT = respond
 
