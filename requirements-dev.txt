@@ -1,0 +1,4 @@
+# Lambda already includes boto3, so the functions need nothing else.
+boto3==1.45.7
+moto[dynamodb,sqs,ssm]==5.2.7
+pytest==9.2.0

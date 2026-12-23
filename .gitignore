@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+.env
+
+# Terraform: local state and settings
+infra/.terraform/
+infra/build/
+*.tfstate
+*.tfstate.*
+*.tfvars
